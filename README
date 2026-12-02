@@ -1,0 +1,214 @@
+This documentation explains:
+
+- The concept of blind RSA signatures
+- The complete workflow, step by step
+- All files and their formats
+- Security considerations
+- Troubleshooting
+
+Blind RSA Token System
+
+This system implements Blind RSA signatures based on RFC 9474. 
+It allows a client to obtain a cryptographic token from an issuer
+without revealing the content being signed. The token can later be
+verified by anyone with the issuer's public key.
+
+Overview
+
+The system consists of three programs:
+
+1. issue.go   - The issuer that signs blinded requests
+2. request.go - The client that creates blinded requests and finalizes tokens
+3. proof.go   - A verifier that validates tokens
+
+How Blind RSA Works
+
+In a blind signature scheme:
+
+- The client "blinds" a message before sending it to the issuer
+- The issuer signs the blinded message without seeing its content
+- The client "unblinds" the signature to get a valid signature on the original message
+- Anyone can verify the signature using the issuer's public key
+
+This provides privacy: The issuer cannot link the signed token to the original request.
+
+Workflow
+
+Step 1: Issuer Setup (issue.go)
+
+Run the issuer program once to generate the key pair:
+
+$ ./issue
+
+What it does:
+
+Generates a 4096-bit RSA key pair
+Saves the private key to issuer_private.pem (keep secret!)
+Saves the public key to issuer_public.pem (share with clients)
+
+Files created:
+
+issuer_private.pem - Private key (PEM format, PKCS#8)
+issuer_public.pem - Public key (PEM format, PKIX)
+
+Step 2: Client Request (request.go - First Run)
+The client creates a blinded request:
+
+$ ./request
+
+What it does:
+
+Generates a random 32-byte seed for deterministic randomness
+Creates a message ("authorized-client-token")
+Prepares the message with PSS padding (includes random salt)
+Blinds the prepared message using the seed
+Saves the state needed for later unblinding
+
+Files created:
+
+client_state.txt - Contains the seed and original message (hex format, 2 lines)
+
+Line 1: 32-byte seed (64 hex characters)
+Line 2: Original message (hex encoded)
+
+blinded_request.txt - The blinded message to send to the issuer (hex format,
+wrapped at 64 characters per line)
+
+What to do:
+
+Send blinded_request.txt to the issuer and wait for the signed response.
+
+Step 3: Issuer signs (issue.go - Second Run)
+The issuer signs the blinded request:
+
+$ ./issue
+
+What it does:
+
+Reads blinded_request.txt
+Signs the blinded message with the private key
+Writes the blinded signature to blinded_sig.txt
+
+File created:
+
+blinded_sig.txt - The blinded signature (hex format, wrapped at 64 characters per line)
+
+What to do:
+
+Send blinded_sig.txt back to the requesting user.
+
+Step 4: Client finalizes Token (request.go - Second Run)
+The client unblinds the signature and creates the final token:
+
+$ ./request
+
+What it does:
+
+Reads the saved state from client_state.txt
+Verifies that the current blinded request matches the saved state
+Reads the blinded signature from blinded_sig.txt
+Unblinds the signature to get the final signature
+Creates a formatted token file
+
+File created:
+
+token.txt - The final verifiable token with the following format:
+
+# Blind RSA Token
+Prepared_message: [Base64 encoded prepared message]
+Signature: [Base64 encoded signature, wrapped at 64 characters per line]
+
+Fields explained:
+
+prepared_message - The message with PSS padding applied (Base64 encoded)
+signature        - The unblinded RSA signature (Base64 encoded, 64 chars per line)
+
+Step 5: Verify Token (proof.go)
+Anyone with the issuer's public key can verify the token:
+
+$ ./proof
+
+What it does:
+
+Reads issuer_public.pem
+Reads token.txt
+Parses the prepared message and signature
+Verifies the signature using RSA-PSS with SHA-384
+Outputs whether the token is valid
+
+Output:
+
+Success: Authorized: The token is valid.
+Failure: Not authorized: [error message]
+
+File Format Details
+Hex Files (client_state.txt, blinded_request.txt, blinded_sig.txt)
+
+All hex-encoded files use:
+
+Lowercase hexadecimal characters (0-9, a-f)
+Wrapped at 64 characters per line for readability
+Each logical value on its own line(s)
+Trailing newline at end of file
+Example (blinded_request.txt):
+
+a1b2c3d4e5f6...
+7890abcdef...
+…
+
+Token File (token.txt)
+The token file is a human-readable text format:
+Comments start with #
+Key-value pairs use key: value format
+Multi-line values (like the signature) continue on subsequent lines without a key prefix
+All values are Base64 encoded (standard encoding, with padding)
+
+Example:
+
+#Blind RSA Token
+prepared_message: dGVzdA==
+signature: ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+0123456789ABCDEFGHIJKLMN
+
+Security Considerations
+
+1. Private Key Protection: issuer_private.pem must be kept secret.
+Anyone with access to it can forge tokens.
+
+2. State File Protection: client_state.txt contains the seed needed
+to unblind the signature. If lost, the token cannot be created.
+If compromised, an attacker could potentially link the token to the request.
+
+3. Token Validity: The token proves that the issuer signed the specific message.
+The meaning of "authorized" depends on the application context.
+
+4. Replay Protection: The system does not include built-in replay protection.
+Applications should implement their own mechanisms if needed (e.g., timestamps,
+nonces, or token revocation lists).
+
+Cryptographic Details
+
+Algorithm: RSA Blind Signatures (RFC 9474)
+Key Size: 4096 bits
+Hash Algorithm: SHA-384
+Padding: PSS (Probabilistic Signature Scheme) with random salt
+Randomness: Client uses AES-CTR with a 32-byte seed for deterministic blinding
+
+Troubleshooting
+
+"token.txt already exists"
+Delete token.txt to request a new token
+The client reuses existing tokens to avoid redundant requests
+"blinded_request.txt does not match client_state.txt"
+The state file and request file are out of sync
+Delete all intermediate files and start over
+"No signature yet"
+Wait for the issuer to provide blinded_sig.txt
+Run the client again once you receive it
+"Not authorized"
+The token signature is invalid
+Check that you're using the correct issuer_public.pem
+Ensure the token file hasn't been corrupted
+
+

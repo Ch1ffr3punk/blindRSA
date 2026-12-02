@@ -1,0 +1,15 @@
+--- FILE HASHES (RIPEMD-160) ---
+LICENSE: 304c26c26e8af4d60f1e0818baa73f8ac9b511fd
+README: 49c71d97cd74a48ca2eaeea46aec52b4564d6b9c
+issue\go.mod: 6764e686d6bd1504378dacfaf280ae71f95781cb
+issue\go.sum: b0fcb355f57c296b8f40728b972da914e46aab85
+issue\issue.go: ef2b73b02791b4f353b8adcb829141bdc5b1b952
+proof\go.mod: 3ca9b3a21dceeb14b05747365d43b08dc5bf2223
+proof\go.sum: b0fcb355f57c296b8f40728b972da914e46aab85
+proof\proof.go: 0780c5f0800a4d2118a5b78b2f9fcf09cffa6c02
+request\go.mod: 17befad6cfa4033601f2448c383b50215bd02e79
+request\go.sum: b0fcb355f57c296b8f40728b972da914e46aab85
+request\request.go: 6269d4f93890fabfc9ac4193b753b866fb3134b3
+
+--- ROOT HASH (RIPEMD-160) ---
+2207ccec25c16f35bcdaab930ceb324403e564f1
